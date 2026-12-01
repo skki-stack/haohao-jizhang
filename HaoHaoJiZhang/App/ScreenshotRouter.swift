@@ -28,8 +28,9 @@ enum ScreenshotRouter {
             case "otherDay":
                 app.route = .add(.expense, AddPreset(step: 2, category: .groceries, amountCents: 3_550, showOtherDays: true))
             case "saved":
-                let entry = EntryStore.add(context, kind: .expense, category: .groceries, amountCents: 3_500, date: Date(), note: "")
-                app.showToast("已记下：买菜 35 元", undo: .removeInserted(entry.uid), seconds: 120)
+                let entry = EntryStore.add(context, kind: .expense, category: .groceries, amountCents: 3_500, date: AppClock.now(), note: "")
+                // 截图时和真用时一样是 10 秒；按钮尺寸检查要慢慢数按钮，用 -holdToast 让提示多留一会儿
+                app.showToast("已记下：买菜 35 元", undo: .removeInserted(entry.uid), seconds: LaunchOptions.current.holdToast ? 120 : 10)
             case "voice": app.route = .voice(VoicePreset())
             case "voiceListening": app.route = .voice(VoicePreset(listeningPartial: "买菜花了三十五"))
             case "voiceConfirm": app.route = .voice(VoicePreset(confirmText: "买菜花了三十五块五"))

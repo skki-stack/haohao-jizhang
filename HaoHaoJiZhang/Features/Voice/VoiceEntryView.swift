@@ -284,7 +284,7 @@ struct VoiceEntryView: View {
             recognizer.showListeningPreview(partial)
             phase = .listening
         } else if let text = preset.confirmText {
-            phase = .result(VoiceParser.parse(text))
+            phase = .result(VoiceParser.parse(text, now: AppClock.now()))
         }
     }
 
@@ -311,7 +311,7 @@ struct VoiceEntryView: View {
         case .listening, .processing:
             phase = .listening
         case .finished(let text):
-            phase = .result(VoiceParser.parse(text))
+            phase = .result(VoiceParser.parse(text, now: AppClock.now()))
         case .failed(let message):
             phase = .failed(message)
         case .idle:
@@ -336,7 +336,7 @@ struct VoiceEntryView: View {
 
     private func openManual(_ result: VoiceParseResult) {
         recognizer.cancel()
-        let offset = DayMath.days(from: result.date, to: Date(), calendar: .app)
+        let offset = DayMath.days(from: result.date, to: AppClock.now(), calendar: .app)
         app.route = .add(result.kind, AddPreset(
             step: result.amountCents == nil ? 1 : 2,
             category: result.amountCents == nil ? nil : result.category,
@@ -351,7 +351,7 @@ struct VoiceEntryView: View {
     }
 
     private func summaryLine(_ result: VoiceParseResult, cents: Int) -> String {
-        let day = DayText.choice(result.date, now: Date(), calendar: .app)
+        let day = DayText.choice(result.date, now: AppClock.now(), calendar: .app)
         return "\(day) \(result.category.name) \(Money.yuan(cents))"
     }
 
@@ -366,7 +366,7 @@ struct VoiceEntryView: View {
         case .listening:
             return "正在听您说话。说完了点一下大按钮。"
         case .result(let result):
-            return ReadAloud.voiceConfirm(result, now: Date(), calendar: .app)
+            return ReadAloud.voiceConfirm(result, now: AppClock.now(), calendar: .app)
         }
     }
 }

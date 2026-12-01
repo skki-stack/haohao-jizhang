@@ -6,6 +6,7 @@ set -o pipefail
 DEVICE="${1:?请写 se 或 promax}"
 OUT="build/screenshots/$DEVICE"
 BUNDLE=com.haohaojizhang.app
+DEMO_TODAY="${DEMO_TODAY:-2026-11-26}"
 mkdir -p "$OUT" build/logs
 
 UDID=$(bash scripts/sim.sh "$DEVICE")
@@ -39,7 +40,8 @@ for SIZE in large accessibility-extra-extra-extra-large; do
       EXTRA=()
       [ "$POS" = bottom ] && EXTRA=(-scrollToBottom)
       xcrun simctl terminate booted "$BUNDLE" >/dev/null 2>&1 || true
-      xcrun simctl launch booted "$BUNDLE" -uiTesting -demoData -screen "$S" "${EXTRA[@]}" \
+      # -demoToday：把「今天」固定成 2026-11-26（星期四），截图里的账本、统计每次都一样
+      xcrun simctl launch booted "$BUNDLE" -uiTesting -demoData -demoToday "$DEMO_TODAY" -screen "$S" "${EXTRA[@]}" \
         -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN >/dev/null
       sleep 3
       xcrun simctl io booted screenshot "$OUT/${SIZE}__${S}__${POS}.png" >/dev/null 2>&1

@@ -9,7 +9,7 @@ struct HomeView: View {
 
     var body: some View {
         let cal = Calendar.app
-        let now = Date()
+        let now = AppClock.now()
         let snapshots = entries.map(\.snapshot)
         let todaySpent = Stats.total(snapshots, kind: .expense, sameDayAs: now, calendar: cal)
         let monthSpent = Stats.total(snapshots, kind: .expense, month: MonthKey(now, calendar: cal), calendar: cal)
@@ -17,32 +17,21 @@ struct HomeView: View {
         let recent = Array(entries.prefix(5))
 
         AppScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                PageHeader(title: "好好记账", speech: {
-                    let latest = recent.first.map { e in
-                        ReadAloud.record(
-                            kind: e.kind,
-                            category: e.category,
-                            cents: e.amountCents,
-                            dayText: DayText.relative(e.date, now: Date(), calendar: cal)
-                        )
-                    }
-                    return ReadAloud.home(todayExpense: todaySpent, monthExpense: monthSpent, budget: budget, latest: latest)
-                }) {
-                    Button {
-                        app.route = .settings
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "gearshape.fill").accessibilityHidden(true)
-                            Text("设置")
+            VStack(alignment: .leading, spacing: 16) {
+                HomeHeader(
+                    speech: {
+                        let latest = recent.first.map { e in
+                            ReadAloud.record(
+                                kind: e.kind,
+                                category: e.category,
+                                cents: e.amountCents,
+                                dayText: DayText.relative(e.date, now: now, calendar: cal)
+                            )
                         }
-                        .textRole(.button)
-                    }
-                    .buttonStyle(PillButtonStyle())
-                    .accessibilityLabel("设置")
-                    .accessibilityIdentifier("home.settings")
-                    .accessibilityShowsLargeContentViewer()
-                }
+                        return ReadAloud.home(todayExpense: todaySpent, monthExpense: monthSpent, budget: budget, latest: latest)
+                    },
+                    onSettings: { app.route = .settings }
+                )
 
                 SummaryCard(todaySpent: todaySpent, monthSpent: monthSpent, budget: budget)
 
@@ -68,6 +57,46 @@ struct HomeView: View {
             .padding(.bottom, 24)
         }
         .scrollIndicators(.visible)
+    }
+}
+
+/// 首页顶部：左边「读给我听」，右上角「设置」（都带文字）。
+/// 字特别大、一行放不下时，「设置」仍然在最上面靠右，「读给我听」挪到下一行。
+struct HomeHeader: View {
+    let speech: () -> String
+    let onSettings: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                ReadAloudButton(speech: speech)
+                Spacer(minLength: 8)
+                settingsButton
+            }
+            VStack(alignment: .trailing, spacing: 10) {
+                settingsButton
+                HStack(spacing: 0) {
+                    ReadAloudButton(speech: speech)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .padding(.top, 8)
+    }
+
+    private var settingsButton: some View {
+        Button(action: onSettings) {
+            HStack(spacing: 6) {
+                Image(systemName: "gearshape.fill").accessibilityHidden(true)
+                Text("设置")
+            }
+            .textRole(.button)
+        }
+        .buttonStyle(PillButtonStyle())
+        .accessibilityLabel("设置")
+        .accessibilityIdentifier("home.settings")
+        .accessibilityShowsLargeContentViewer()
     }
 }
 
@@ -192,7 +221,7 @@ struct RecordRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicType
 
     var body: some View {
-        let dayText = DayText.relative(entry.date, now: Date(), calendar: .app)
+        let dayText = DayText.relative(entry.date, now: AppClock.now(), calendar: .app)
         let iconSize = Metrics.scaled(46, dynamicType)
         Button(action: action) {
             ViewThatFits(in: .horizontal) {

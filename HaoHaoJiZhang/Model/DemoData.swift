@@ -3,7 +3,7 @@ import SwiftData
 
 /// 演示数据：只在自动截图（启动参数 -demoData）时使用
 enum DemoData {
-    static func seed(_ context: ModelContext, now: Date = Date(), calendar: Calendar = .app) {
+    static func seed(_ context: ModelContext, now: Date = AppClock.now(), calendar: Calendar = .app) {
         let today = DayMath.noon(of: now, calendar: calendar)
         let dayOfMonth = calendar.component(.day, from: today)
 

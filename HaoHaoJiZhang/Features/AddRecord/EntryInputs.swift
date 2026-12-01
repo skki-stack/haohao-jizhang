@@ -64,7 +64,8 @@ struct CategoryTile: View {
 
 // MARK: - 金额显示和数字键盘
 
-/// 金额用 58pt 以上的大字显示，右边是「清空」
+/// 金额用 58pt 以上的大字显示，右边是「清空」。
+/// 「清空」做成图标在上、字在下的窄按钮，给金额留出更多地方；字再大也不会把「清空」两个字挤成竖排。
 struct AmountDisplay: View {
     let input: AmountInput
     let onClear: () -> Void
@@ -82,14 +83,17 @@ struct AmountDisplay: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("金额 \(input.display) 元")
+            .accessibilityHint("用下面的数字键输入多少钱")
             .accessibilityIdentifier("amount.display")
 
             Button(action: onClear) {
-                HStack(spacing: 4) {
-                    Image(systemName: "xmark.circle").accessibilityHidden(true)
-                    Text("清空")
+                VStack(spacing: 2) {
+                    Image(systemName: "xmark.circle")
+                        .textRole(.button)
+                        .accessibilityHidden(true)
+                    Text("清空").textRole(.captionBold)
                 }
-                .textRole(.button)
+                .fixedSize()
             }
             .buttonStyle(PillButtonStyle())
             .accessibilityLabel("清空")
@@ -205,7 +209,7 @@ struct DateChoiceRow: View {
     let onOther: () -> Void
 
     var body: some View {
-        let now = Date()
+        let now = AppClock.now()
         let cal = Calendar.app
         let offset = DayMath.days(from: day, to: now, calendar: cal)
         FlowLayout(spacing: 8, lineSpacing: 8) {
@@ -244,7 +248,7 @@ struct OtherDayPicker: View {
     @State private var daysShown = 30
 
     var body: some View {
-        let now = Date()
+        let now = AppClock.now()
         let cal = Calendar.app
         VStack(spacing: 0) {
             SubPageHeader(title: "选哪一天？", onBack: onCancel, speech: {
@@ -374,11 +378,11 @@ struct NoteEditor: View {
     }
 }
 
-/// 「第 1 步 / 共 2 步」
+/// 「第 1 步 / 共 2 步」（第 2 步不写大标题，给数字键盘留地方）
 struct StepTitle: View {
     let step: Int
     let kind: RecordKind
-    let title: String
+    let title: String?
     var category: RecordCategory? = nil
 
     var body: some View {
@@ -397,11 +401,13 @@ struct StepTitle: View {
                     }
                 }
             }
-            Text(title)
-                .textRole(.title)
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+            if let title {
+                Text(title)
+                    .textRole(.title)
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
         }
     }
 

@@ -16,11 +16,6 @@ extension View {
     func textRole(_ role: TextRole) -> some View {
         modifier(RoleFont(role: role))
     }
-
-    /// 自动截图时（启动参数 -scrollToBottom）页面一打开就停在最下面，方便检查下半部分
-    func screenshotScrollAnchor() -> some View {
-        defaultScrollAnchor(LaunchOptions.current.scrollToBottom ? .bottom : nil)
-    }
 }
 
 /// 全 App 统一外观：字号档位、固定浅色（保证对比度）、主题色
@@ -209,16 +204,34 @@ struct PressFeedbackStyle: ButtonStyle {
 
 // MARK: - 排版：放不下就自动换行 / 改成竖排
 
-/// 全 App 的滚动页面：一直显示滚动条（提醒还能往下翻）；自动截图时可以直接停在最下面
+private let scrollBottomID = "app.scroll.bottom"
+
+/// 全 App 的滚动页面：一直显示滚动条（提醒还能往下翻）；
+/// 自动截图时（启动参数 -scrollToBottom）打开后滚到最下面，方便检查下半部分
 struct AppScrollView<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        ScrollView {
-            content()
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    content()
+                    Color.clear
+                        .frame(height: 1)
+                        .id(scrollBottomID)
+                        .accessibilityHidden(true)
+                }
+            }
+            .scrollIndicators(.visible)
+            .task {
+                guard LaunchOptions.current.scrollToBottom else { return }
+                // 等页面排好版再滚；账本是按需加载的长列表，滚两次保证真的到底
+                for _ in 0..<2 {
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                    proxy.scrollTo(scrollBottomID, anchor: .bottom)
+                }
+            }
         }
-        .scrollIndicators(.visible)
-        .screenshotScrollAnchor()
     }
 }
 
@@ -635,16 +648,21 @@ struct ConfirmOverlay: View {
             Color.black.opacity(0.6)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
+            // 字号最大到「辅助 3 档」：最大辅助字号下整个框也能放进 iPhone SE 的屏幕，两个按钮都看得见；
+            // 万一还放不下，就可以上下滑动（一直显示滚动条）
             ViewThatFits(in: .vertical) {
                 card.padding(20)
                 ScrollView { card.padding(20) }
+                    .scrollIndicators(.visible)
+                    .scrollBounceBehavior(.basedOnSize)
             }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         }
         .accessibilityAddTraits(.isModal)
     }
 
     private var card: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             Text(title)
                 .textRole(.title)
                 .foregroundStyle(Theme.ink)
@@ -659,18 +677,21 @@ struct ConfirmOverlay: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button(action: onConfirm) {
-                Text(confirmTitle).textRole(.bigButton)
+            Group {
+                Button(action: onConfirm) {
+                    Text(confirmTitle).textRole(.bigButton)
+                }
+                .buttonStyle(FilledButtonStyle(color: confirmColor))
+                .accessibilityIdentifier("confirm.ok")
+                Button(action: onCancel) {
+                    Text(cancelTitle).textRole(.bigButton)
+                }
+                .buttonStyle(OutlineButtonStyle())
+                .accessibilityIdentifier("confirm.cancel")
             }
-            .buttonStyle(FilledButtonStyle(color: confirmColor))
-            .accessibilityIdentifier("confirm.ok")
-            Button(action: onCancel) {
-                Text(cancelTitle).textRole(.bigButton)
-            }
-            .buttonStyle(OutlineButtonStyle())
-            .accessibilityIdentifier("confirm.cancel")
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
-        .padding(22)
+        .padding(20)
         .frame(maxWidth: 560)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white))
     }

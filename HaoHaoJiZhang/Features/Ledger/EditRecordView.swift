@@ -71,7 +71,7 @@ struct EditRecordView: View {
                 Text(category.name).textRole(.headline).foregroundStyle(Theme.ink)
             }
             AmountText(kind: kind, cents: input.cents, role: .amount)
-            Text(DayText.full(day, now: Date(), calendar: .app))
+            Text(DayText.full(day, now: AppClock.now(), calendar: .app))
                 .textRole(.body)
                 .foregroundStyle(Theme.ink)
         }
@@ -194,7 +194,7 @@ struct EditRecordView: View {
         case .delete:
             ConfirmOverlay(
                 title: "确定要删掉这一笔吗？",
-                message: "\(DayText.full(entry.date, now: Date(), calendar: .app))\n\(entry.category.name)  \(Money.withKind(entry.kind, entry.amountCents))",
+                message: "\(DayText.full(entry.date, now: AppClock.now(), calendar: .app))\n\(entry.category.name)  \(Money.withKind(entry.kind, entry.amountCents))",
                 confirmTitle: "删掉",
                 cancelTitle: "不删了",
                 confirmColor: Theme.expense,
@@ -296,7 +296,7 @@ struct EditRecordView: View {
     }
 
     private func speechText() -> String {
-        let dayText = DayText.full(day, now: Date(), calendar: .app)
+        let dayText = DayText.full(day, now: AppClock.now(), calendar: .app)
         return "这一笔是：\(dayText)，\(category.name)，\(kind.title)\(SpokenChinese.amount(input.cents))。要改哪里就点哪里，改好了点「保存修改」。不要这一笔了，就点最下面的「删除这一笔」。"
     }
 }

@@ -13,6 +13,12 @@ struct RootView: View {
             Theme.page.ignoresSafeArea()
             currentPage
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // 页面往上滑时，内容不会跑到顶部的时间、电量下面，和它们叠在一起
+            Color.clear
+                .frame(height: 0)
+                .background(Theme.page)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 if let toast = app.toast {
@@ -161,27 +167,20 @@ struct ToastView: View {
                     .textRole(.body)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            AdaptiveStack(spacing: 10) {
-                if toast.undo != nil {
-                    Button(action: onUndo) {
-                        TimelineView(.periodic(from: Date(), by: 1)) { context in
-                            let left = max(0, Int(ceil(toast.expires.timeIntervalSince(context.date))))
-                            HStack(spacing: 6) {
-                                Image(systemName: "arrow.uturn.backward").accessibilityHidden(true)
-                                Text("撤销（\(left) 秒）")
-                            }
-                            .textRole(.button)
-                        }
+            if toast.undo == nil {
+                okButton
+            } else {
+                // 「撤销（N 秒）」占大半行、一行写完；「好的」只要够用的宽度。字特别大时上下排。
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        undoButton
+                        okButton.fixedSize(horizontal: true, vertical: false)
                     }
-                    .buttonStyle(FilledButtonStyle(color: .white, textColor: Theme.ink, minHeight: 60))
-                    .accessibilityLabel("撤销")
-                    .accessibilityIdentifier("toast.undo")
+                    VStack(spacing: 10) {
+                        undoButton
+                        okButton
+                    }
                 }
-                Button(action: onClose) {
-                    Text("好的").textRole(.button)
-                }
-                .buttonStyle(OutlineButtonStyle(color: .white, minHeight: 60, fill: Theme.toast, pressedFill: Theme.inkSecondary))
-                .accessibilityIdentifier("toast.ok")
             }
         }
         .foregroundStyle(Color.white)
@@ -190,5 +189,31 @@ struct ToastView: View {
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.toast))
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
+    }
+
+    @ViewBuilder private var undoButton: some View {
+        if toast.undo != nil {
+            Button(action: onUndo) {
+                TimelineView(.periodic(from: Date(), by: 1)) { context in
+                    let left = max(0, Int(ceil(toast.expires.timeIntervalSince(context.date))))
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.uturn.backward").accessibilityHidden(true)
+                        Text("撤销（\(left) 秒）")
+                    }
+                    .textRole(.button)
+                }
+            }
+            .buttonStyle(FilledButtonStyle(color: .white, textColor: Theme.ink, minHeight: 60))
+            .accessibilityLabel("撤销")
+            .accessibilityIdentifier("toast.undo")
+        }
+    }
+
+    private var okButton: some View {
+        Button(action: onClose) {
+            Text("好的").textRole(.button)
+        }
+        .buttonStyle(OutlineButtonStyle(color: .white, minHeight: 60, fill: Theme.toast, pressedFill: Theme.inkSecondary))
+        .accessibilityIdentifier("toast.ok")
     }
 }

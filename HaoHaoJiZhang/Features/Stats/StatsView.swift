@@ -6,11 +6,11 @@ import SwiftUI
 struct StatsView: View {
     @Query(sort: LedgerEntry.newestFirst) private var entries: [LedgerEntry]
     @AppStorage(SettingsKeys.budgetCents) private var budgetCents = 0
-    @State private var month = MonthKey(Date(), calendar: .app)
+    @State private var month = MonthKey(AppClock.now(), calendar: .app)
 
     var body: some View {
         let cal = Calendar.app
-        let now = Date()
+        let now = AppClock.now()
         let current = MonthKey(now, calendar: cal)
         let isCurrent = month == current
         let summary = Stats.summary(entries.map(\.snapshot), month: month, calendar: cal)

@@ -200,32 +200,72 @@ final class MainFlowUITests: XCTestCase {
     }
 }
 
-/// 自动检查：每个页面、默认字号和最大辅助字号下，能点的按钮都不小于 60×60
+/// 自动检查：每个页面、默认字号和最大辅助字号下——
+/// 1. 能点的按钮都不小于 60×60，也没有伸到屏幕左右两边外面；
+/// 2. 确认框（「是 10000 元吗？」「确定要删掉吗？」）的两个按钮都在屏幕里，不用滑动就能点到；
+/// 3. 默认字号下：首页三个大按钮、第 2 步的整个数字键盘不用往下翻就能看到；
+/// 4. 「设置」在首页右上角。
 final class LayoutAuditUITests: XCTestCase {
     func testAllButtonsAtLeast60pt() throws {
         let screens = [
             "home", "addExpense", "addIncome", "amount", "bigAmount", "otherDay", "saved", "voice", "voiceConfirm",
             "ledger", "edit", "deleteConfirm", "stats", "settings", "onboarding1", "onboarding2", "onboarding3",
         ]
-        let sizes = ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"]
+        let defaultSize = "UICTContentSizeCategoryL"
+        let sizes = [defaultSize, "UICTContentSizeCategoryAccessibilityXXXL"]
         var problems: [String] = []
         var checked = 0
         for size in sizes {
             for screen in screens {
                 let app = XCUIApplication()
                 app.launchArguments = [
-                    "-uiTesting", "-demoData", "-screen", screen,
+                    "-uiTesting", "-demoData", "-holdToast", "-screen", screen,
                     "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
                     "-UIPreferredContentSizeCategoryName", size,
                 ]
                 app.launch()
                 _ = app.buttons.firstMatch.waitForExistence(timeout: 5)
                 Thread.sleep(forTimeInterval: 1.5)
+                let window = app.windows.firstMatch.frame
+                let place = "\(size == defaultSize ? "默认字号" : "最大辅助字号") / \(screen)"
+
                 for button in app.buttons.allElementsBoundByIndex where button.exists && button.isHittable {
                     checked += 1
                     let f = button.frame
                     if f.width < 59.5 || f.height < 59.5 {
-                        problems.append("\(size) / \(screen)：「\(button.label)」只有 \(Int(f.width))×\(Int(f.height))")
+                        problems.append("\(place)：「\(button.label)」只有 \(Int(f.width))×\(Int(f.height))")
+                    }
+                    if f.minX < window.minX - 1 || f.maxX > window.maxX + 1 {
+                        problems.append("\(place)：「\(button.label)」伸到屏幕外面了（x \(Int(f.minX))…\(Int(f.maxX))）")
+                    }
+                }
+
+                if screen == "bigAmount" || screen == "deleteConfirm" {
+                    for id in ["confirm.ok", "confirm.cancel"] {
+                        let b = app.buttons[id]
+                        if !b.exists || !b.isHittable || b.frame.maxY > window.maxY + 1 {
+                            problems.append("\(place)：确认框的按钮「\(id)」不在屏幕里，点不到")
+                        }
+                    }
+                }
+                if screen == "home" {
+                    let settings = app.buttons["home.settings"]
+                    let read = app.buttons["readAloud"]
+                    if !(settings.frame.midX > window.midX && settings.frame.minY <= read.frame.minY + 1) {
+                        problems.append("\(place)：「设置」不在右上角")
+                    }
+                }
+                if size == defaultSize && screen == "home" {
+                    let voice = app.buttons["home.voice"].frame
+                    let tabBarTop = app.buttons["tab.home"].frame.minY
+                    if voice.maxY > tabBarTop - 4 {
+                        problems.append("\(place)：「说话记账」被底部标签挡住了，要往下翻才能看全")
+                    }
+                }
+                if size == defaultSize && screen == "amount" {
+                    let saveTop = app.buttons["add.save"].frame.minY
+                    for id in ["key.dot", "key.0", "key.back"] where app.buttons[id].frame.maxY > saveTop + 0.5 {
+                        problems.append("\(place)：数字键「\(id)」被「记下来」挡住了，要往下翻才能按")
                     }
                 }
                 app.terminate()
@@ -233,6 +273,6 @@ final class LayoutAuditUITests: XCTestCase {
         }
         print("检查了 \(checked) 个按钮")
         XCTAssertGreaterThan(checked, 100)
-        XCTAssertTrue(problems.isEmpty, "这些按钮小于 60×60：\n" + problems.joined(separator: "\n"))
+        XCTAssertTrue(problems.isEmpty, "发现这些排版问题：\n" + problems.joined(separator: "\n"))
     }
 }

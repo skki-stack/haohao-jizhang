@@ -8,7 +8,7 @@ struct LedgerView: View {
 
     var body: some View {
         let cal = Calendar.app
-        let now = Date()
+        let now = AppClock.now()
         let groups = Stats.groupByDay(entries, calendar: cal) { $0.date }
 
         AppScrollView {
@@ -62,20 +62,44 @@ struct DayHeader: View {
         let cal = Calendar.app
         let spent = entries.filter { $0.kind == .expense }.reduce(0) { $0 + $1.amountCents }
         let earned = entries.filter { $0.kind == .income }.reduce(0) { $0 + $1.amountCents }
-        AdaptiveStack(spacing: 10) {
-            Text(DayText.relative(day, now: now, calendar: cal))
-                .textRole(.headline)
-                .foregroundStyle(Theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 12) {
-                if spent > 0 {
-                    Text("支出 \(Money.yuan(spent))").textRole(.captionBold).foregroundStyle(Theme.expense)
-                }
-                if earned > 0 {
-                    Text("收入 \(Money.yuan(earned))").textRole(.captionBold).foregroundStyle(Theme.income)
+        let dayText = DayText.relative(day, now: now, calendar: cal)
+        // 一行放得下就写在一行；放不下时日期一行，「支出」「收入」各占一行，不会把数字拆开
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                title(dayText)
+                totals(spent: spent, earned: earned)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                title(dayText)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { totals(spent: spent, earned: earned) }
+                    VStack(alignment: .leading, spacing: 2) { totals(spent: spent, earned: earned) }
                 }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .textRole(.headline)
+            .foregroundStyle(Theme.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private func totals(spent: Int, earned: Int) -> some View {
+        if spent > 0 {
+            Text("支出 \(Money.yuan(spent))")
+                .textRole(.captionBold)
+                .foregroundStyle(Theme.expense)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if earned > 0 {
+            Text("收入 \(Money.yuan(earned))")
+                .textRole(.captionBold)
+                .foregroundStyle(Theme.income)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

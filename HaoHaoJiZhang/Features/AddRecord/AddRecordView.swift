@@ -29,7 +29,7 @@ struct AddRecordView: View {
         _step = State(initialValue: preset.category == nil ? 1 : preset.step)
         _category = State(initialValue: preset.category)
         _input = State(initialValue: AmountInput(cents: preset.amountCents))
-        _day = State(initialValue: DayMath.day(offset: -preset.dayOffset, from: Date(), calendar: .app))
+        _day = State(initialValue: DayMath.day(offset: -preset.dayOffset, from: AppClock.now(), calendar: .app))
         _overlay = State(initialValue: preset.showBigConfirm ? .bigAmount : (preset.showOtherDays ? .otherDay : nil))
     }
 
@@ -81,8 +81,9 @@ struct AddRecordView: View {
     private var stepTwo: some View {
         VStack(spacing: 0) {
             AppScrollView {
+                // 顺序：金额 → 数字键盘 → 哪一天 → 备注。小屏手机（iPhone SE）不用往下翻就能按到所有数字键。
                 VStack(alignment: .leading, spacing: 10) {
-                    StepTitle(step: 2, kind: kind, title: "输入多少钱", category: category)
+                    StepTitle(step: 2, kind: kind, title: nil, category: category)
                     AmountDisplay(input: input) {
                         input.clear()
                         hint = nil
@@ -90,14 +91,15 @@ struct AddRecordView: View {
                     if let hint {
                         HintText(text: hint)
                     }
-                    DateChoiceRow(day: $day) {
-                        overlay = .otherDay
-                    }
                     AmountKeypad(input: $input, onReject: { message in
                         hint = message
                     }, onPress: {
                         hint = nil
                     })
+                    DateChoiceRow(day: $day) {
+                        overlay = .otherDay
+                    }
+                    .padding(.top, 2)
                     NoteRow(note: note) {
                         overlay = .note
                     }
@@ -210,7 +212,7 @@ struct AddRecordView: View {
             return "第一步，一共两步。请选这笔钱是什么：\(names)。点一下就到第二步。"
         }
         let name = category?.name ?? ""
-        let dayText = DayText.choice(day, now: Date(), calendar: .app)
+        let dayText = DayText.choice(day, now: AppClock.now(), calendar: .app)
         return "第二步，一共两步。现在记的是：\(dayText)，\(name)，\(kind.title)\(SpokenChinese.amount(input.cents))。用下面的数字键输入多少钱，输好了点「记下来」。"
     }
 }

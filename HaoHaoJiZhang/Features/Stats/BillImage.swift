@@ -166,7 +166,7 @@ struct BillPreviewView: View {
         }
         .background(Theme.page.ignoresSafeArea())
         .onAppear {
-            let content = BillContent.make(entries: entries, month: MonthKey(Date(), calendar: .app), now: Date())
+            let content = BillContent.make(entries: entries, month: MonthKey(AppClock.now(), calendar: .app), now: AppClock.now())
             image = BillSharing.render(content)
             #if DEBUG
             if let data = image?.pngData(),

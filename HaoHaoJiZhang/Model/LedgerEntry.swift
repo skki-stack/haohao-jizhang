@@ -116,7 +116,7 @@ enum EntryStore {
     }
 
     /// 记完一笔支出后，如果这个月超了预算，给一句温和的话
-    static func budgetNote(in context: ModelContext, budgetCents: Int, now: Date = Date()) -> String? {
+    static func budgetNote(in context: ModelContext, budgetCents: Int, now: Date = AppClock.now()) -> String? {
         guard budgetCents > 0 else { return nil }
         let cal = Calendar.app
         let spent = Stats.total(all(in: context).map(\.snapshot), kind: .expense, month: MonthKey(now, calendar: cal), calendar: cal)
