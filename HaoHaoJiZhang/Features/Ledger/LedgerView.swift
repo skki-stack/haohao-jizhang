@@ -2,19 +2,24 @@ import SwiftData
 import SwiftUI
 
 /// 账本：按天分组的明细。日期写成「今天」「昨天」「11月27日 星期四」。
+/// 先显示最近 60 天，最下面点「再看更早的账」再多显示 60 天：翻起来不会没完没了，记了几年的账也不卡。
 struct LedgerView: View {
     @EnvironmentObject private var app: AppModel
     @Query(sort: LedgerEntry.newestFirst) private var entries: [LedgerEntry]
+    @State private var daysShown = 60
 
     var body: some View {
         let cal = Calendar.app
         let now = AppClock.now()
-        let groups = Stats.groupByDay(entries, calendar: cal) { $0.date }
+        let firstDay = cal.startOfDay(for: DayMath.day(offset: -(daysShown - 1), from: now, calendar: cal))
+        let shown = entries.filter { $0.date >= firstDay }
+        let olderCount = entries.count - shown.count
+        let groups = Stats.groupByDay(shown, calendar: cal) { $0.date }
 
         AppScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                 PageHeader(title: "账本", speech: { speech(groups, now: now) })
-                if groups.isEmpty {
+                if entries.isEmpty {
                     EmptyCard(
                         text: "账本里还没有记录。\n回到「记账」页，点「记一笔支出」就能记。",
                         identifier: "ledger.empty"
@@ -24,6 +29,12 @@ struct LedgerView: View {
                         .textRole(.caption)
                         .foregroundStyle(Theme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if groups.isEmpty {
+                        Text("最近 \(daysShown) 天没有记账。")
+                            .textRole(.body)
+                            .foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     ForEach(groups, id: \.day) { group in
                         DayHeader(day: group.day, entries: group.items, now: now)
                             .padding(.top, 8)
@@ -32,6 +43,16 @@ struct LedgerView: View {
                                 app.route = .edit(entry, EditPreset())
                             }
                         }
+                    }
+                    if olderCount > 0 {
+                        Button {
+                            daysShown += 60
+                        } label: {
+                            Text("再看更早的账（还有 \(olderCount) 笔）").textRole(.button)
+                        }
+                        .buttonStyle(OutlineButtonStyle())
+                        .accessibilityIdentifier("ledger.more")
+                        .padding(.top, 8)
                     }
                 }
             }
