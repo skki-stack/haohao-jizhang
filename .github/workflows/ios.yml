@@ -1,0 +1,78 @@
+name: 编译、测试、截图
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  core:
+    name: 核心逻辑单元测试（Linux）
+    runs-on: ubuntu-latest
+    container: swift:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        shell: bash
+        run: swift test 2>&1 | tail -60
+
+  test:
+    name: 编译 + 单元测试 + UI 测试（${{ matrix.device }}）
+    runs-on: macos-15
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [promax, se]
+    steps:
+      - uses: actions/checkout@v4
+      - name: 环境
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+      - name: 编译并测试
+        run: bash scripts/ci_test.sh ${{ matrix.device }}
+      - name: 上传测试日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-${{ matrix.device }}
+          path: build/logs
+
+  screenshots:
+    name: 截图（${{ matrix.device }}）
+    runs-on: macos-15
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [se, promax]
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+      - name: 两种字号下给每个页面截图
+        run: bash scripts/screenshots.sh ${{ matrix.device }}
+      - name: 上传截图
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.device }}
+          path: |
+            build/screenshots
+            build/logs
